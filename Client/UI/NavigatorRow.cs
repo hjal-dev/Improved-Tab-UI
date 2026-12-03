@@ -132,7 +132,7 @@ namespace ImprovedTabUI.UI
                 _name.text = _tab.DisplayName;
             }
 
-            bool visible = _tab.Visible.Value;
+            bool visible = _tab.VisibleIn(_window.RaidSet).Value;
             bool current = _tab.Tab != null && _tab.Tab == _window.CurrentTab;
 
             if (_hasState && visible == _shownVisible && current == _shownCurrent)

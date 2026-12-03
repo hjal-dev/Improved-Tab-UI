@@ -23,6 +23,8 @@ namespace ImprovedTabUI.UI
         private const float HeaderHeight = 36f;
         private const float FooterHeight = 34f;
         private const float OptionHeight = 30f;
+        private const float SetHeight = 30f;
+        private const float SetButtonWidth = 150f;
         private const float ListGap = 6f;
         private const int MaxVisibleRows = 12;
         private const string FadedColor = "<color=#D9C98F80>";
@@ -69,6 +71,17 @@ namespace ImprovedTabUI.UI
         private UiButton _resetKeysButton;
         private TextMeshProUGUI _resetKeysLabel;
         private OptionToggle _raidKeys;
+        private GameObject _setStrip;
+        private UiButton _outOfRaidButton;
+        private UiButton _inRaidButton;
+        private TextMeshProUGUI _outOfRaidLabel;
+        private TextMeshProUGUI _inRaidLabel;
+        private bool _raidSet;
+
+        internal bool RaidSet
+        {
+            get { return _raidSet; }
+        }
         private GameObject _stepper;
         private GameObject _viewport;
         private GameObject _scrollbar;
@@ -111,6 +124,7 @@ namespace ImprovedTabUI.UI
             window._font = font;
             window._root = root;
             window.BuildHeader(body);
+            window.BuildSetStrip(body);
             window.BuildList(body);
             window.BuildFooter(body);
             window._editor = WheelEditor.Create(body, window, font, HeaderHeight, FooterHeight);
@@ -167,6 +181,8 @@ namespace ImprovedTabUI.UI
             _resetLabel.text = UiText.Get(UiText.ResetToDefault);
             _resetKeysLabel.text = UiText.Get(UiText.ResetKeys);
             _raidKeys.ApplyLanguage();
+            _outOfRaidLabel.text = UiText.Get(UiText.OutOfRaid);
+            _inRaidLabel.text = UiText.Get(UiText.InRaid);
             _barLabel.text = UiText.Get(UiText.Bar);
             _wheelLabel.text = UiText.Get(UiText.Wheel);
             _slotsLabel.text = UiText.Get(UiText.Slots);
@@ -182,6 +198,7 @@ namespace ImprovedTabUI.UI
             _stepper.SetActive(wheel);
             _resetKeysButton.gameObject.SetActive(!wheel);
             _raidKeys.gameObject.SetActive(!wheel);
+            _setStrip.SetActive(!wheel);
             _viewport.SetActive(!wheel);
             _scrollbar.SetActive(!wheel);
             _editor.gameObject.SetActive(wheel);
@@ -220,6 +237,7 @@ namespace ImprovedTabUI.UI
             _bar.Registry.ResolveOwners();
             _languageDirty = true;
             ApplyLanguage();
+            SetRaidSet(InventoryOpener.InRaid);
             ApplyRadialSwitch();
             transform.SetAsLastSibling();
             gameObject.SetActive(true);
@@ -438,7 +456,7 @@ namespace ImprovedTabUI.UI
 
         internal bool ToggleRow(InventoryTab tab)
         {
-            if (!_bar.TryChangeVisibility(tab, !tab.Visible.Value))
+            if (!_bar.TryChangeVisibility(tab, _raidSet, !tab.VisibleIn(_raidSet).Value))
             {
                 ShowKeepOne();
                 return false;
@@ -476,7 +494,7 @@ namespace ImprovedTabUI.UI
                 return;
             }
 
-            _bar.Registry.ResetToDefault();
+            _bar.Registry.ResetToDefault(_raidSet);
         }
 
         internal void Refresh()
@@ -515,7 +533,7 @@ namespace ImprovedTabUI.UI
                     }
                 }
 
-                FitHeight(ListGap * 2f + Mathf.Clamp(tabs.Count, 1, MaxVisibleRows) * NavigatorRow.Height + OptionHeight);
+                FitHeight(SetHeight + ListGap * 2f + Mathf.Clamp(tabs.Count, 1, MaxVisibleRows) * NavigatorRow.Height + OptionHeight);
             }
             else
             {
@@ -563,7 +581,7 @@ namespace ImprovedTabUI.UI
 
         private void UpdateCount()
         {
-            int visible = _wheelMode ? _bar.Registry.Wheel.Count() : _bar.Registry.CountVisible();
+            int visible = _wheelMode ? _bar.Registry.Wheel.Count() : _bar.Registry.CountVisible(_raidSet);
             int total = _bar.Registry.Tabs.Count;
 
             if (visible == _shownVisible && total == _shownTotal)
@@ -616,9 +634,35 @@ namespace ImprovedTabUI.UI
             UiButton.Attach(close.gameObject, closeBackground, crossLabel, Close).WithHoverFill(UiHelpers.Accent);
         }
 
+        private void BuildSetStrip(RectTransform body)
+        {
+            RectTransform strip = UiHelpers.Rect("RaidSet", body);
+            UiHelpers.TopStrip(strip, HeaderHeight, SetHeight);
+            _setStrip = strip.gameObject;
+
+            _outOfRaidButton = TextButton(strip, "OutOfRaid", new Vector2(0f, 0.5f), new Vector2(Margin, -2f), SetButtonWidth,
+                UiText.Get(UiText.OutOfRaid), out _outOfRaidLabel, delegate { SetRaidSet(false); }).WithTooltip(() => UiText.Get(UiText.OutOfRaidTip));
+            _inRaidButton = TextButton(strip, "InRaid", new Vector2(0f, 0.5f), new Vector2(Margin + SetButtonWidth + 2f, -2f), SetButtonWidth,
+                UiText.Get(UiText.InRaid), out _inRaidLabel, delegate { SetRaidSet(true); }).WithTooltip(() => UiText.Get(UiText.InRaidTip));
+        }
+
+        private void SetRaidSet(bool raid)
+        {
+            _raidSet = raid;
+            _outOfRaidButton.SetSelected(!raid);
+            _inRaidButton.SetSelected(raid);
+            _shownVisible = -1;
+
+            if (IsOpen)
+            {
+                Refresh();
+                OnSelectionChanged();
+            }
+        }
+
         private void BuildList(RectTransform body)
         {
-            float top = HeaderHeight + ListGap;
+            float top = HeaderHeight + SetHeight + ListGap;
             float bottom = FooterHeight + OptionHeight;
 
             RectTransform viewport = UiHelpers.Rect("Viewport", body);

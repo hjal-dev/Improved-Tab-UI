@@ -1,4 +1,5 @@
 using System;
+using BepInEx.Configuration;
 using System.Collections.Generic;
 using EFT.UI;
 using ImprovedTabUI.Config;
@@ -269,14 +270,17 @@ namespace ImprovedTabUI.UI
             }
         }
 
-        internal bool TryChangeVisibility(InventoryTab tab, bool visible)
+        internal bool TryChangeVisibility(InventoryTab tab, bool raid, bool visible)
         {
-            if (!visible && tab.Visible.Value && tab.IsShown && _registry.CountShowable() <= 1)
+            ConfigEntry<bool> entry = tab.VisibleIn(raid);
+            int left = raid == InventoryOpener.InRaid ? _registry.CountShowable(raid) : _registry.CountVisible(raid);
+
+            if (!visible && entry.Value && left <= 1)
             {
                 return false;
             }
 
-            tab.Visible.Value = visible;
+            entry.Value = visible;
             return true;
         }
 
@@ -384,12 +388,13 @@ namespace ImprovedTabUI.UI
         private void ApplyLayout()
         {
             IReadOnlyList<InventoryTab> tabs = _registry.Tabs;
-            bool anyChosen = _registry.CountShowable() > 0;
+            bool raid = InventoryOpener.InRaid;
+            bool anyChosen = _registry.CountShowable(raid) > 0;
             bool switched = false;
 
             foreach (InventoryTab tab in tabs)
             {
-                bool wanted = tab.Visible.Value || !anyChosen;
+                bool wanted = tab.VisibleIn(raid).Value || !anyChosen;
                 GameObject tabObject = tab.Tab.gameObject;
 
                 if (!wanted)

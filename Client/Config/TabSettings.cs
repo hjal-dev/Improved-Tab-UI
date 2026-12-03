@@ -9,19 +9,22 @@ namespace ImprovedTabUI.Config
     internal static class TabSettings
     {
         private static readonly Dictionary<string, ConfigEntry<bool>> VisibleEntries = new Dictionary<string, ConfigEntry<bool>>();
+        private static readonly Dictionary<string, ConfigEntry<bool>> RaidEntries = new Dictionary<string, ConfigEntry<bool>>();
         private static readonly Dictionary<string, ConfigEntry<KeyboardShortcut>> KeyEntries = new Dictionary<string, ConfigEntry<KeyboardShortcut>>();
 
         private static ConfigFile _config;
         private static string _visibilitySection;
+        private static string _raidSection;
         private static string _keysSection;
 
         internal static event Action VisibilityChanged;
         internal static event Action KeysChanged;
 
-        internal static void Initialize(ConfigFile config, string visibilitySection, string keysSection)
+        internal static void Initialize(ConfigFile config, string visibilitySection, string raidSection, string keysSection)
         {
             _config = config;
             _visibilitySection = visibilitySection;
+            _raidSection = raidSection;
             _keysSection = keysSection;
         }
 
@@ -32,6 +35,18 @@ namespace ImprovedTabUI.Config
                 entry = _config.Bind(_visibilitySection, id, true, Named("Shows this tab on the tab bar.", id, name, order));
                 entry.SettingChanged += delegate { VisibilityChanged?.Invoke(); };
                 VisibleEntries.Add(id, entry);
+            }
+
+            return entry;
+        }
+
+        internal static ConfigEntry<bool> VisibleInRaid(string id, string name, int order, bool startVisible)
+        {
+            if (!RaidEntries.TryGetValue(id, out ConfigEntry<bool> entry))
+            {
+                entry = _config.Bind(_raidSection, id, startVisible, Named("Shows this tab on the tab bar in raid.", id, name, order));
+                entry.SettingChanged += delegate { VisibilityChanged?.Invoke(); };
+                RaidEntries.Add(id, entry);
             }
 
             return entry;
@@ -65,6 +80,11 @@ namespace ImprovedTabUI.Config
             if (VisibleEntries.TryGetValue(id, out ConfigEntry<bool> visible))
             {
                 SetName(visible, id, name);
+            }
+
+            if (RaidEntries.TryGetValue(id, out ConfigEntry<bool> raid))
+            {
+                SetName(raid, id, name);
             }
 
             if (KeyEntries.TryGetValue(id, out ConfigEntry<KeyboardShortcut> key))

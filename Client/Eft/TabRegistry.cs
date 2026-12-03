@@ -1,3 +1,4 @@
+using BepInEx.Configuration;
 using System.Collections.Generic;
 using EFT.UI;
 using ImprovedTabUI.Config;
@@ -138,13 +139,13 @@ namespace ImprovedTabUI.Eft
             return shared;
         }
 
-        internal int CountShowable()
+        internal int CountShowable(bool raid)
         {
             int count = 0;
 
             foreach (InventoryTab tab in _tabs)
             {
-                if (tab.Visible.Value && (tab.IsShown || tab.HiddenByUs))
+                if (tab.VisibleIn(raid).Value && (tab.IsShown || tab.HiddenByUs))
                 {
                     count++;
                 }
@@ -153,13 +154,13 @@ namespace ImprovedTabUI.Eft
             return count;
         }
 
-        internal int CountVisible()
+        internal int CountVisible(bool raid)
         {
             int count = 0;
 
             foreach (InventoryTab tab in _tabs)
             {
-                if (tab.Visible.Value)
+                if (tab.VisibleIn(raid).Value)
                 {
                     count++;
                 }
@@ -168,13 +169,13 @@ namespace ImprovedTabUI.Eft
             return count;
         }
 
-        internal void ResetToDefault()
+        internal void ResetToDefault(bool raid)
         {
             foreach (InventoryTab tab in _tabs)
             {
-                if (!tab.Visible.Value)
+                if (!tab.VisibleIn(raid).Value)
                 {
-                    tab.Visible.Value = true;
+                    tab.VisibleIn(raid).Value = true;
                 }
             }
 
@@ -198,8 +199,9 @@ namespace ImprovedTabUI.Eft
 
             string name = InventoryTabs.DisplayName(tab, id);
             int sequence = _nextSequence++;
+            ConfigEntry<bool> visible = TabSettings.Visible(id, name, sequence);
             InventoryTab created = new InventoryTab(tab, id, name, sequence,
-                TabSettings.Visible(id, name, sequence), TabSettings.Key(id, name, sequence));
+                visible, TabSettings.VisibleInRaid(id, name, sequence, visible.Value), TabSettings.Key(id, name, sequence));
             _known.Add(tab, created);
             return created;
         }

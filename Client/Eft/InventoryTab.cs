@@ -10,7 +10,8 @@ namespace ImprovedTabUI.Eft
         internal readonly string Id;
         internal readonly bool IsVanilla;
         internal readonly int Sequence;
-        internal readonly ConfigEntry<bool> Visible;
+        internal readonly ConfigEntry<bool> VisibleOutOfRaid;
+        internal readonly ConfigEntry<bool> VisibleInRaid;
         internal readonly ConfigEntry<KeyboardShortcut> Key;
 
         internal string DisplayName;
@@ -20,7 +21,8 @@ namespace ImprovedTabUI.Eft
         internal string ModName;
         internal int OwnerAttempts;
 
-        internal InventoryTab(Tab tab, string id, string displayName, int sequence, ConfigEntry<bool> visible, ConfigEntry<KeyboardShortcut> key)
+        internal InventoryTab(Tab tab, string id, string displayName, int sequence, ConfigEntry<bool> visible, ConfigEntry<bool> visibleInRaid,
+            ConfigEntry<KeyboardShortcut> key)
         {
             Tab = tab;
             Element = tab.GetComponent<TabElement>();
@@ -28,9 +30,20 @@ namespace ImprovedTabUI.Eft
             IsVanilla = InventoryTabs.IsVanilla(id);
             DisplayName = displayName;
             Sequence = sequence;
-            Visible = visible;
+            VisibleOutOfRaid = visible;
+            VisibleInRaid = visibleInRaid;
             Key = key;
             Icon = InventoryTabs.IconOf(tab);
+        }
+
+        internal ConfigEntry<bool> Visible
+        {
+            get { return VisibleIn(InventoryOpener.InRaid); }
+        }
+
+        internal ConfigEntry<bool> VisibleIn(bool raid)
+        {
+            return raid ? VisibleInRaid : VisibleOutOfRaid;
         }
 
         internal bool IsShown

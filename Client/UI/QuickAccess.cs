@@ -56,6 +56,11 @@ namespace ImprovedTabUI.UI
                 return;
             }
 
+            if (!CapturingKey)
+            {
+                ScreenKeys.Update();
+            }
+
             if (CapturingKey || !EnsureBar())
             {
                 return;

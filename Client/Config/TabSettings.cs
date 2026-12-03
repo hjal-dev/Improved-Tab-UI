@@ -11,17 +11,20 @@ namespace ImprovedTabUI.Config
         private static readonly Dictionary<string, ConfigEntry<bool>> VisibleEntries = new Dictionary<string, ConfigEntry<bool>>();
         private static readonly Dictionary<string, ConfigEntry<bool>> RaidEntries = new Dictionary<string, ConfigEntry<bool>>();
         private static readonly Dictionary<string, ConfigEntry<KeyboardShortcut>> KeyEntries = new Dictionary<string, ConfigEntry<KeyboardShortcut>>();
+        private static readonly Dictionary<string, ConfigEntry<KeyboardShortcut>> ScreenEntries = new Dictionary<string, ConfigEntry<KeyboardShortcut>>();
 
         private static ConfigFile _config;
         private static string _visibilitySection;
         private static string _raidSection;
         private static string _keysSection;
+        private static string _screensSection;
 
         internal static event Action VisibilityChanged;
         internal static event Action KeysChanged;
 
-        internal static void Initialize(ConfigFile config, string visibilitySection, string raidSection, string keysSection)
+        internal static void Initialize(ConfigFile config, string visibilitySection, string raidSection, string keysSection, string screensSection)
         {
+            _screensSection = screensSection;
             _config = config;
             _visibilitySection = visibilitySection;
             _raidSection = raidSection;
@@ -62,6 +65,25 @@ namespace ImprovedTabUI.Config
             }
 
             return entry;
+        }
+
+        internal static ConfigEntry<KeyboardShortcut> ScreenKey(string id, string name, int order)
+        {
+            if (!ScreenEntries.TryGetValue(id, out ConfigEntry<KeyboardShortcut> entry))
+            {
+                ConfigDescription description = Plugin.Describe("Opens this screen. Empty = no key.", order);
+                ((ConfigurationManagerAttributes)description.Tags[0]).DispName = name;
+                entry = _config.Bind(_screensSection, id, KeyboardShortcut.Empty, description);
+                entry.SettingChanged += delegate { KeysChanged?.Invoke(); };
+                ScreenEntries.Add(id, entry);
+            }
+
+            return entry;
+        }
+
+        internal static void SetScreenName(ConfigEntryBase entry, string name)
+        {
+            ((ConfigurationManagerAttributes)entry.Description.Tags[0]).DispName = name;
         }
 
         internal static void ClearKeys()

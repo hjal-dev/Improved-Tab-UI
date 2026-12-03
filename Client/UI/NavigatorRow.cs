@@ -260,7 +260,7 @@ namespace ImprovedTabUI.UI
         {
             if (_tab != null)
             {
-                _window.BeginKeyCapture(this);
+                _window.BeginKeyCapture(_tab.Key, SetCapturing);
             }
         }
 

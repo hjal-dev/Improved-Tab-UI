@@ -31,6 +31,7 @@ namespace ImprovedTabUI.UI
         private const float ModeLeft = 158f;
         private const float BarButtonWidth = 50f;
         private const float WheelButtonWidth = 58f;
+        private const float ScreensButtonWidth = 70f;
         private const float SlotsValueWidth = 28f;
 
         private static readonly Color Border = new Color(1f, 1f, 1f, 0.14f);
@@ -55,9 +56,21 @@ namespace ImprovedTabUI.UI
         private RectTransform _dropMarker;
         private NavigatorRow _dragRow;
         private int _dropIndex = -1;
-        private NavigatorRow _capturing;
+        private ConfigEntry<KeyboardShortcut> _captureKey;
+        private Action<bool> _captureShown;
 
-        private bool _wheelMode;
+        private Page _page;
+        private ScreenKeysPage _screens;
+        private UiButton _screensButton;
+        private TextMeshProUGUI _screensLabel;
+        private GameObject _resetButton;
+
+        private enum Page
+        {
+            Bar,
+            Wheel,
+            Screens
+        }
         private int _shownWheelVersion = -1;
         private int _shownSlots = -1;
         private UiButton _barButton;
@@ -128,6 +141,7 @@ namespace ImprovedTabUI.UI
             window.BuildList(body);
             window.BuildFooter(body);
             window._editor = WheelEditor.Create(body, window, font, HeaderHeight, FooterHeight);
+            window._screens = ScreenKeysPage.Create(body, window, font, HeaderHeight, FooterHeight);
             QuickAccess.LanguageChanged += window.OnLanguageChanged;
             Plugin.RadialEnabled.SettingChanged += window.OnRadialSwitched;
             root.gameObject.SetActive(false);
@@ -148,12 +162,13 @@ namespace ImprovedTabUI.UI
         private void ApplyRadialSwitch()
         {
             bool radial = Plugin.RadialEnabled.Value;
-            _barButton.gameObject.SetActive(radial);
             _wheelButton.gameObject.SetActive(radial);
+            float x = ModeLeft + BarButtonWidth + 2f + (radial ? WheelButtonWidth + 2f : 0f);
+            ((RectTransform)_screensButton.transform).anchoredPosition = new Vector2(x, 0f);
 
-            if (!radial && _wheelMode)
+            if (!radial && _page == Page.Wheel)
             {
-                SetMode(false);
+                SetMode(Page.Bar);
             }
         }
 
@@ -185,23 +200,31 @@ namespace ImprovedTabUI.UI
             _inRaidLabel.text = UiText.Get(UiText.InRaid);
             _barLabel.text = UiText.Get(UiText.Bar);
             _wheelLabel.text = UiText.Get(UiText.Wheel);
+            _screensLabel.text = UiText.Get(UiText.Screens);
             _slotsLabel.text = UiText.Get(UiText.Slots);
             _editor.ApplyLanguage();
         }
 
-        private void SetMode(bool wheel)
+        private void SetMode(Page page)
         {
             EndKeyCapture();
-            _wheelMode = wheel;
-            _barButton.SetSelected(!wheel);
+            _page = page;
+            bool bar = page == Page.Bar;
+            bool wheel = page == Page.Wheel;
+            bool screens = page == Page.Screens;
+            _barButton.SetSelected(bar);
             _wheelButton.SetSelected(wheel);
+            _screensButton.SetSelected(screens);
             _stepper.SetActive(wheel);
+            _resetButton.SetActive(!screens);
             _resetKeysButton.gameObject.SetActive(!wheel);
-            _raidKeys.gameObject.SetActive(!wheel);
-            _setStrip.SetActive(!wheel);
-            _viewport.SetActive(!wheel);
-            _scrollbar.SetActive(!wheel);
+            _count.gameObject.SetActive(!screens);
+            _raidKeys.gameObject.SetActive(bar);
+            _setStrip.SetActive(bar);
+            _viewport.SetActive(bar);
+            _scrollbar.SetActive(bar);
             _editor.gameObject.SetActive(wheel);
+            _screens.gameObject.SetActive(screens);
             _shownVersion = -1;
             _shownVisible = -1;
             Refresh();
@@ -326,20 +349,23 @@ namespace ImprovedTabUI.UI
             _dropMarker.anchoredPosition = new Vector2(0f, -gap * NavigatorRow.Height);
         }
 
-        internal void BeginKeyCapture(NavigatorRow row)
+        internal void BeginKeyCapture(ConfigEntry<KeyboardShortcut> key, Action<bool> shown)
         {
             EndKeyCapture();
-            _capturing = row;
-            row.SetCapturing(true);
+            _captureKey = key;
+            _captureShown = shown;
+            shown(true);
             QuickAccess.CapturingKey = true;
         }
 
         private void EndKeyCapture()
         {
-            if (_capturing != null)
+            if (_captureShown != null)
             {
-                _capturing.SetCapturing(false);
-                _capturing = null;
+                Action<bool> shown = _captureShown;
+                _captureKey = null;
+                _captureShown = null;
+                shown(false);
             }
 
             QuickAccess.CapturingKey = false;
@@ -347,7 +373,7 @@ namespace ImprovedTabUI.UI
 
         private void Update()
         {
-            if (_capturing == null)
+            if (_captureKey == null)
             {
                 return;
             }
@@ -376,14 +402,10 @@ namespace ImprovedTabUI.UI
 
         private void SetKey(KeyboardShortcut shortcut)
         {
-            InventoryTab tab = _capturing.Tab;
+            ConfigEntry<KeyboardShortcut> key = _captureKey;
             EndKeyCapture();
-
-            if (tab != null)
-            {
-                tab.Key.Value = shortcut;
-                UiSounds.Play(EUISoundType.MenuCheckBox);
-            }
+            key.Value = shortcut;
+            UiSounds.Play(EUISoundType.MenuCheckBox);
 
             Refresh();
         }
@@ -481,13 +503,21 @@ namespace ImprovedTabUI.UI
         private void ResetKeys()
         {
             EndKeyCapture();
-            TabSettings.ClearKeys();
+            if (_page == Page.Screens)
+            {
+                ScreenKeys.ClearKeys();
+            }
+            else
+            {
+                TabSettings.ClearKeys();
+            }
+
             Refresh();
         }
 
         private void ResetToDefault()
         {
-            if (_wheelMode)
+            if (_page == Page.Wheel)
             {
                 _bar.Registry.Wheel.Reset();
                 Refresh();
@@ -499,7 +529,14 @@ namespace ImprovedTabUI.UI
 
         internal void Refresh()
         {
-            if (_wheelMode)
+            if (_page == Page.Screens)
+            {
+                _screens.Refresh();
+                FitHeight(_screens.Height);
+                return;
+            }
+
+            if (_page == Page.Wheel)
             {
                 RefreshWheel();
                 return;
@@ -581,7 +618,7 @@ namespace ImprovedTabUI.UI
 
         private void UpdateCount()
         {
-            int visible = _wheelMode ? _bar.Registry.Wheel.Count() : _bar.Registry.CountVisible(_raidSet);
+            int visible = _page == Page.Wheel ? _bar.Registry.Wheel.Count() : _bar.Registry.CountVisible(_raidSet);
             int total = _bar.Registry.Tabs.Count;
 
             if (visible == _shownVisible && total == _shownTotal)
@@ -614,14 +651,14 @@ namespace ImprovedTabUI.UI
             UiHelpers.Label(title, _font, "TAB NAVIGATOR", 15f, UiHelpers.Text, TextAlignmentOptions.BaselineLeft);
 
             _barButton = TextButton(header, "Bar", new Vector2(0f, 0.5f), new Vector2(ModeLeft, 0f), BarButtonWidth, UiText.Get(UiText.Bar),
-                out _barLabel, delegate { SetMode(false); }).WithTooltip(() => UiText.Get(UiText.BarTip));
+                out _barLabel, delegate { SetMode(Page.Bar); }).WithTooltip(() => UiText.Get(UiText.BarTip));
             _wheelButton = TextButton(header, "Wheel", new Vector2(0f, 0.5f), new Vector2(ModeLeft + BarButtonWidth + 2f, 0f), WheelButtonWidth,
-                UiText.Get(UiText.Wheel), out _wheelLabel, delegate { SetMode(true); }).WithTooltip(() => UiText.Get(UiText.WheelTip));
+                UiText.Get(UiText.Wheel), out _wheelLabel, delegate { SetMode(Page.Wheel); }).WithTooltip(() => UiText.Get(UiText.WheelTip));
             _barButton.SetSelected(true);
 
-            RectTransform count = UiHelpers.Pin(UiHelpers.Rect("Count", header), new Vector2(1f, 0.5f), new Vector2(-KeyColumn, -BaselineDrop),
-                new Vector2(120f, HeaderHeight));
-            _count = UiHelpers.Label(count, _font, string.Empty, 12f, UiHelpers.Text, TextAlignmentOptions.BaselineRight);
+            _screensButton = TextButton(header, "Screens", new Vector2(0f, 0.5f), new Vector2(ModeLeft + BarButtonWidth + WheelButtonWidth + 4f, 0f),
+                ScreensButtonWidth, UiText.Get(UiText.Screens), out _screensLabel, delegate { SetMode(Page.Screens); })
+                .WithTooltip(() => UiText.Get(UiText.ScreensTip));
 
             RectTransform close = UiHelpers.Pin(UiHelpers.Rect("Close", header), new Vector2(1f, 0.5f), new Vector2(-Margin, 0f),
                 new Vector2(UiHelpers.ButtonSize, UiHelpers.ButtonSize));
@@ -740,13 +777,22 @@ namespace ImprovedTabUI.UI
             _resetLabel = label;
 
             UiButton.Attach(reset.gameObject, background, label, ResetToDefault)
-                .WithTooltip(() => UiText.Get(_wheelMode ? UiText.ResetWheelTip : UiText.ResetBarTip));
+                .WithTooltip(() => UiText.Get(_page == Page.Wheel ? UiText.ResetWheelTip : UiText.ResetBarTip));
+            _resetButton = reset.gameObject;
+
+            RectTransform count = UiHelpers.Pin(UiHelpers.Rect("Count", body), new Vector2(0.5f, 0f), new Vector2(0f, 7f),
+                new Vector2(92f, UiHelpers.ButtonSize + 2f));
+            _count = UiHelpers.Label(count, _font, string.Empty, 12f, UiHelpers.Text, TextAlignmentOptions.Center);
+            _count.enableAutoSizing = true;
+            _count.fontSizeMin = 7f;
+            _count.fontSizeMax = 12f;
 
             _raidKeys = OptionToggle.Create(body, _font, Plugin.KeysInRaid, FooterHeight, OptionHeight,
                 () => UiText.Get(UiText.KeysInRaid), () => UiText.Get(UiText.KeysInRaidTip));
 
             _resetKeysButton = TextButton(body, "ResetKeybinds", new Vector2(1f, 0f), new Vector2(-Margin, 7f), 128f, UiText.Get(UiText.ResetKeys),
-                out _resetKeysLabel, ResetKeys).WithTooltip(() => UiText.Get(UiText.ResetKeysTip));
+                out _resetKeysLabel, ResetKeys)
+                .WithTooltip(() => UiText.Get(_page == Page.Screens ? UiText.ResetScreenKeysTip : UiText.ResetKeysTip));
 
             RectTransform stepper = UiHelpers.Rect("Slots", body);
             UiHelpers.Stretch(stepper, 0f, 0f, 0f, 0f);

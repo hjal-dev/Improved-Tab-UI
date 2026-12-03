@@ -4,6 +4,7 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
 using ImprovedTabUI.Config;
+using ImprovedTabUI.Eft;
 using ImprovedTabUI.Patches;
 using ImprovedTabUI.UI;
 using UnityEngine;
@@ -27,7 +28,8 @@ namespace ImprovedTabUI
         private const string VISIBILITY_SECTION = "2. Tab Visibility";
         private const string KEYS_SECTION = "3. Tab Keys";
         private const string RADIAL_SECTION = "4. Radial Menu";
-        private const string RAID_VISIBILITY_SECTION = "5. Tab Visibility In Raid";
+        private const string SCREENS_SECTION = "5. Screen Keys";
+        private const string RAID_VISIBILITY_SECTION = "6. Tab Visibility In Raid";
 
         public static ConfigEntry<bool> Enabled;
         public static ConfigEntry<KeyboardShortcut> WindowKey;
@@ -108,7 +110,8 @@ namespace ImprovedTabUI
             RadialSmoothing = Config.Bind(RADIAL_SECTION, "Smoothing", 14f, Describe(
                 "How fast the highlight follows the mouse.", 10, new AcceptableValueRange<float>(4f, 40f)));
 
-            TabSettings.Initialize(Config, VISIBILITY_SECTION, RAID_VISIBILITY_SECTION, KEYS_SECTION);
+            TabSettings.Initialize(Config, VISIBILITY_SECTION, RAID_VISIBILITY_SECTION, KEYS_SECTION, SCREENS_SECTION);
+            ScreenKeys.AddScreens();
 
             if (!Enabled.Value)
             {
